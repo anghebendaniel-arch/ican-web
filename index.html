@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="/ican-web/">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="App de hábitos e tarefas">
+  <meta name="theme-color" content="#0F766E">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="iCan">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>iCan</title>
+  <link rel="manifest" href="manifest.json">
+</head>
+<body>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <!--
+    Google Analytics 4 (GA4-02), a mesma escolha do rodapé do site
+    (localStorage "ican_analytics" = "desligado"). Só manda em
+    anghebendaniel-arch.github.io; em outro endereço (localhost da regressão
+    e dos testes), os eventos ficam em window.icanMedicao.registrados (os
+    últimos 50). O app fala com window.icanMedicao
+    (lib/medicao/medicao_da_plataforma_web.dart).
+  -->
+  <script>
+    (function () {
+      var ID = 'G-64J9GDR7DN';
+      var CHAVE = 'ican_analytics';
+      var HOST = 'anghebendaniel-arch.github.io';
+      var noEndereco = location.hostname === HOST;
+      // Sem localStorage: vale "ligada" e o desligar vale até fechar a página.
+      var desligadaNaPagina = false;
+      var carregado = false;
+
+      function lerChave() {
+        try {
+          return window.localStorage.getItem(CHAVE);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function desligada() {
+        return desligadaNaPagina || lerChave() === 'desligado';
+      }
+
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { window.dataLayer.push(arguments); }
+
+      function carregar() {
+        if (carregado || !noEndereco || desligada()) return;
+        carregado = true;
+        window['ga-disable-' + ID] = false;
+        gtag('consent', 'default', {
+          ad_storage: 'denied',
+          ad_user_data: 'denied',
+          ad_personalization: 'denied',
+          analytics_storage: 'granted'
+        });
+        gtag('js', new Date());
+        gtag('config', ID, {
+          send_page_view: false,
+          allow_google_signals: false,
+          allow_ad_personalization_signals: false
+        });
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=' + ID;
+        document.head.appendChild(s);
+      }
+
+      function apagarCookies() {
+        var nomes = ['_ga', '_ga_' + ID.replace(/^G-/, '')];
+        var partes = location.hostname.split('.');
+        var dominios = [''];
+        for (var i = 0; i < partes.length - 1; i++) {
+          dominios.push('; domain=.' + partes.slice(i).join('.'));
+        }
+        dominios.push('; domain=' + location.hostname);
+        nomes.forEach(function (nome) {
+          dominios.forEach(function (dominio) {
+            document.cookie = nome + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + dominio;
+          });
+        });
+      }
+
+      window.icanMedicao = {
+        registrados: [],
+        estado: function () {
+          if (desligada()) return 'desligada';
+          return noEndereco ? 'ligada' : 'outro_endereco';
+        },
+        ligar: function () {
+          desligadaNaPagina = false;
+          try {
+            window.localStorage.removeItem(CHAVE);
+          } catch (e) {}
+          if (!noEndereco) return;
+          window['ga-disable-' + ID] = false;
+          if (carregado) {
+            gtag('consent', 'update', { analytics_storage: 'granted' });
+          } else {
+            carregar();
+          }
+        },
+        desligar: function () {
+          try {
+            window.localStorage.setItem(CHAVE, 'desligado');
+          } catch (e) {
+            desligadaNaPagina = true;
+          }
+          window['ga-disable-' + ID] = true;
+          gtag('consent', 'update', { analytics_storage: 'denied' });
+          apagarCookies();
+        },
+        evento: function (nome, parametros) {
+          if (desligada()) return;
+          if (!noEndereco) {
+            var lista = window.icanMedicao.registrados;
+            lista.push({ nome: nome, parametros: parametros || {} });
+            if (lista.length > 50) lista.splice(0, lista.length - 50);
+            return;
+          }
+          gtag('event', nome, parametros || {});
+        }
+      };
+
+      carregar();
+    })();
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
